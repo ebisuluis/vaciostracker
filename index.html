@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tracker de Vaciados</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F7F6F2;--surface:#FFFFFF;--surface2:#F0EFE9;--surface3:#E8E7E0;
+  --border:#D8D7CF;--border2:#C4C3BA;
+  --text:#1A1918;--text2:#6B6A63;--text3:#A09F98;
+  --blue:#1B4FD8;--blue-bg:#EBF0FD;--blue-text:#1B4FD8;
+  --green:#1A6B3C;--green-bg:#E8F5EE;--green-text:#1A6B3C;
+  --amber:#8B5A00;--amber-bg:#FDF3DC;--amber-text:#8B5A00;
+  --red:#B91C1C;--red-bg:#FEF2F2;--red-text:#B91C1C;
+  --radius:6px;--radius-lg:10px;
+  --font:'IBM Plex Sans',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);font-family:var(--font);font-size:13px;color:var(--text);min-height:100vh}
+
+/* ── Header ── */
+.header{background:var(--text);color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.header-title{font-family:var(--mono);font-size:15px;font-weight:500;letter-spacing:.02em;white-space:nowrap}
+.header-sub{font-size:11px;color:#A09F98;font-family:var(--mono);margin-top:2px}
+.header-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+
+/* ── Layout ── */
+.container{max-width:1600px;margin:0 auto;padding:16px 20px}
+
+/* ── Stats ── */
+.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px}
+.stat-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:12px 16px}
+.stat-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;font-family:var(--mono);margin-bottom:4px}
+.stat-val{font-size:22px;font-weight:500;font-family:var(--mono);line-height:1}
+.stat-val.c-green{color:var(--green)}
+.stat-val.c-amber{color:var(--amber)}
+.stat-val.c-blue{color:var(--blue)}
+
+/* ── Toolbar ── */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.toolbar input,.toolbar select{font-family:var(--font);font-size:12px;padding:6px 10px;border:0.5px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);outline:none;transition:border-color .15s}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--blue)}
+.toolbar input{width:200px}
+.toolbar select{min-width:130px}
+.toolbar-right{margin-left:auto;display:flex;gap:8px}
+
+/* ── Buttons ── */
+.btn{font-family:var(--font);font-size:12px;font-weight:500;padding:6px 14px;border-radius:var(--radius);cursor:pointer;border:0.5px solid var(--border2);background:var(--surface);color:var(--text);transition:all .12s}
+.btn:hover{background:var(--surface2)}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--text);color:#fff;border-color:var(--text)}
+.btn-primary:hover{background:#333}
+.btn-success{background:var(--green-bg);color:var(--green-text);border-color:var(--green-text)}
+.btn-danger{background:var(--red-bg);color:var(--red-text);border-color:transparent}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-xs{padding:2px 7px;font-size:10px}
+
+/* ── Table ── */
+.tbl-wrap{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.tbl-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:900px}
+thead{position:sticky;top:0;z-index:5}
+th{background:var(--surface2);font-weight:500;font-size:10px;color:var(--text2);padding:9px 12px;text-align:left;border-bottom:0.5px solid var(--border);white-space:nowrap;font-family:var(--mono);letter-spacing:.04em;text-transform:uppercase;cursor:pointer;user-select:none}
+th:hover{color:var(--text)}
+th.sort-asc::after{content:' ↑';color:var(--blue)}
+th.sort-desc::after{content:' ↓';color:var(--blue)}
+td{padding:8px 12px;border-bottom:0.5px solid var(--border);vertical-align:middle;font-size:12px}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+.col-linea{width:70px;font-family:var(--mono);font-weight:500;font-size:11px}
+.col-barco{min-width:160px}
+.col-pod{width:90px;font-family:var(--mono);font-size:11px}
+.col-unit{width:80px;font-family:var(--mono);font-size:11px}
+.col-cont{min-width:220px;max-width:280px}
+.col-diff{width:60px;text-align:center;font-family:var(--mono);font-weight:500}
+.col-estado{width:110px}
+.col-comment{min-width:180px;max-width:240px}
+.col-actions{width:90px;white-space:nowrap}
+
+/* ── Badges ── */
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:10px;font-weight:500;font-family:var(--mono);white-space:nowrap}
+.b-comp{background:var(--green-bg);color:var(--green-text)}
+.b-pend{background:var(--amber-bg);color:var(--amber-text)}
+.b-canc{background:var(--red-bg);color:var(--red-text)}
+.pill{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;font-size:10px;font-family:var(--mono);margin:1px 2px 1px 0;white-space:nowrap}
+.pill-sol{background:var(--blue-bg);color:var(--blue-text)}
+.pill-env{background:var(--green-bg);color:var(--green-text)}
+.pill-tipo{font-weight:500}
+.pill-num{opacity:.8}
+.diff-neg{color:var(--red);font-size:12px}
+.diff-pos{color:var(--green);font-size:12px}
+.diff-ok{color:var(--text3)}
+.comment-cell{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;cursor:default}
+
+/* ── Modal ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(20,19,18,.55);z-index:100;align-items:flex-start;justify-content:center;padding:40px 20px;overflow-y:auto}
+.modal-overlay.active{display:flex}
+.modal{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);width:100%;max-width:700px;padding:0;box-shadow:0 8px 32px rgba(0,0,0,.12)}
+.modal-header{padding:18px 22px 14px;border-bottom:0.5px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.modal-title{font-size:15px;font-weight:500}
+.modal-body{padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.modal-footer{padding:14px 22px 18px;border-top:0.5px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.form-grid{display:grid;gap:10px}
+.grid-2{grid-template-columns:1fr 1fr}
+.grid-3{grid-template-columns:1fr 1fr 1fr}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-label{font-size:10px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;font-family:var(--mono)}
+.form-input,.form-select,.form-textarea{font-family:var(--font);font-size:13px;padding:7px 10px;border:0.5px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);outline:none;width:100%;transition:border-color .15s}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--blue)}
+.form-textarea{resize:vertical;min-height:56px}
+.section-divider{font-size:10px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;font-family:var(--mono);padding-bottom:6px;border-bottom:0.5px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+
+/* ── Container rows ── */
+.cont-rows{display:flex;flex-direction:column;gap:5px;min-height:32px}
+.cont-row{display:grid;grid-template-columns:140px 70px 70px auto;gap:8px;align-items:center;background:var(--surface2);border:0.5px solid var(--border);border-radius:var(--radius);padding:6px 10px}
+.cont-row-env{grid-template-columns:140px 70px 70px 70px auto}
+.cont-row select,.cont-row input[type=number]{font-family:var(--mono);font-size:12px;padding:4px 7px;border:0.5px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);outline:none;width:100%}
+.cont-row select:focus,.cont-row input[type=number]:focus{border-color:var(--blue)}
+.cont-row-label{font-size:10px;color:var(--text3);font-family:var(--mono);white-space:nowrap}
+.no-rows{font-size:11px;color:var(--text3);padding:8px;font-family:var(--mono);text-align:center;background:var(--surface2);border-radius:var(--radius);border:0.5px dashed var(--border)}
+
+/* ── Save indicator ── */
+.save-dot{width:6px;height:6px;border-radius:50%;background:#4ade80;display:inline-block;margin-right:6px;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.empty-state{text-align:center;padding:40px;color:var(--text3);font-family:var(--mono);font-size:12px}
+.group-header{background:var(--surface3) !important}
+.group-header td{font-weight:500;font-size:11px;color:var(--text2);padding:5px 12px;font-family:var(--mono);border-bottom:0.5px solid var(--border)}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">TRACKER DE VACIADOS</div>
+    <div class="header-sub">Solicitudes de contenedores vacíos — APM Lázaro Cárdenas</div>
+  </div>
+  <div class="header-actions">
+    <span style="font-size:11px;color:#A09F98;display:flex;align-items:center"><span class="save-dot"></span>Auto-guardado activo</span>
+    <button class="btn btn-sm" onclick="exportCSV()" title="Exportar a CSV">↓ CSV</button>
+    <button class="btn btn-primary btn-sm" onclick="openModal(null)">+ Nueva solicitud</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="stats-row" id="stats-row"></div>
+
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="Buscar barco, línea, POD, comentario..." oninput="renderTable()">
+    <select id="filterLinea" onchange="renderTable()"><option value="">Todas las líneas</option></select>
+    <select id="filterEstado" onchange="renderTable()">
+      <option value="">Todos los estados</option>
+      <option>Pendiente</option><option>Completado</option><option>Cancelado</option>
+    </select>
+    <select id="groupBy" onchange="renderTable()">
+      <option value="none">Sin agrupar</option>
+      <option value="barco">Agrupar por barco</option>
+      <option value="linea">Agrupar por línea</option>
+    </select>
+    <div class="toolbar-right">
+      <span id="count-label" style="font-size:11px;color:var(--text3);font-family:var(--mono);align-self:center"></span>
+    </div>
+  </div>
+
+  <div class="tbl-wrap">
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th class="col-linea" onclick="sortBy('linea',this)">Línea</th>
+            <th class="col-barco" onclick="sortBy('barco',this)">Barco</th>
+            <th class="col-pod" onclick="sortBy('pod',this)">POD</th>
+            <th class="col-unit" onclick="sortBy('lineUnit',this)">Line unit</th>
+            <th class="col-cont">Solicitado</th>
+            <th class="col-cont">Enviado</th>
+            <th class="col-diff" onclick="sortBy('diff',this)">Diff</th>
+            <th class="col-estado" onclick="sortBy('estado',this)">Estado</th>
+            <th class="col-comment">Comentario</th>
+            <th class="col-actions"></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="overlayClick(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Nueva solicitud</span>
+      <button class="btn btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid grid-2">
+        <div class="form-group">
+          <label class="form-label">Línea naviera</label>
+          <input class="form-input" id="f-linea" placeholder="ONE, MSC, HMM, MAE...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Barco</label>
+          <input class="form-input" id="f-barco" placeholder="Nombre del buque">
+        </div>
+      </div>
+      <div class="form-grid grid-3">
+        <div class="form-group">
+          <label class="form-label">POD</label>
+          <input class="form-input" id="f-pod" placeholder="Ej. CRCAL, NINGBO">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Line unit</label>
+          <input class="form-input" id="f-lineunit" placeholder="ONE, HLC, MSC...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Estado</label>
+          <select class="form-select" id="f-estado">
+            <option>Pendiente</option>
+            <option>Completado</option>
+            <option>Cancelado</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Solicitado -->
+      <div>
+        <div class="section-divider">
+          <span>Contenedores solicitados</span>
+          <button class="btn btn-xs" onclick="addRow('sol')">+ Tipo</button>
+        </div>
+        <div style="margin-top:7px">
+          <div style="display:grid;grid-template-columns:140px 70px 70px auto;gap:8px;padding:0 10px 5px;font-size:10px;color:var(--text3);font-family:var(--mono)">
+            <span>Tipo</span><span>Cantidad</span><span></span><span></span>
+          </div>
+          <div class="cont-rows" id="rows-sol"></div>
+        </div>
+      </div>
+
+      <!-- Enviado -->
+      <div>
+        <div class="section-divider">
+          <span>Contenedores enviados / acordados</span>
+          <button class="btn btn-xs" onclick="addRow('env')">+ Tipo</button>
+        </div>
+        <div style="margin-top:7px">
+          <div style="display:grid;grid-template-columns:140px 70px 70px 70px auto;gap:8px;padding:0 10px 5px;font-size:10px;color:var(--text3);font-family:var(--mono)">
+            <span>Tipo</span><span>Acordado</span><span>Enviado EDI</span><span></span><span></span>
+          </div>
+          <div class="cont-rows" id="rows-env"></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Subject / Comentario</label>
+        <textarea class="form-textarea" id="f-comment" placeholder="OTT Reference, DP número, etc."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveRecord()">Guardar solicitud</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TIPOS=['20\'DC','20\'HC','40\'DC','40\'HC','40\'FR','45\'HC','20\'RF','40\'RF','20\'OT','40\'OT','45\'RF','L5G1','Otro'];
+
+const DEFAULTS=[
+  {id:1,linea:'ONE',barco:'NYK JOANNA',pod:'CRCAL',lineUnit:'ONE',estado:'Completado',contenedores:[{tipo:"45'HC",sol:14,acord:14,edi:14}],comentario:'OTT R24381154 (Approved) - 35X / SEALAND LOS ANGELES / 611S'},
+  {id:2,linea:'MSC',barco:'MSC NOA ARIELA',pod:'LQN',lineUnit:'HLC',estado:'Completado',contenedores:[{tipo:"40'HC",sol:150,acord:150,edi:150}],comentario:'AN2 LZC PROGRAMACION DE VACIOS MSC NOA ARIELA V FA606A / DP 675070'},
+  {id:3,linea:'MSC',barco:'MSC NOA ARIELA',pod:'CNL',lineUnit:'HLC',estado:'Completado',contenedores:[{tipo:"40'HC",sol:50,acord:50,edi:50}],comentario:'AN2 LZC PROGRAMACION DE VACIOS MSC NOA ARIELA V FA606A / DP 675070'},
+  {id:4,linea:'MSC',barco:'MSC NOA ARIELA',pod:'ROD',lineUnit:'MSC',estado:'Pendiente',contenedores:[{tipo:"20'DC",sol:57,acord:56,edi:56},{tipo:"20'OT",sol:3,acord:3,edi:3},{tipo:"40'DC",sol:2,acord:0,edi:0},{tipo:"40'HC",sol:119,acord:119,edi:119},{tipo:"45'HC",sol:8,acord:5,edi:5}],comentario:'PLAN DE EVAC - APM // MSC NOA ARIELA FA 606 A - ANDES SB // ETA 17.0'},
+  {id:5,linea:'MSC',barco:'MSC NOA ARIELA',pod:'CNL',lineUnit:'ONE',estado:'Pendiente',contenedores:[{tipo:"40'HC",sol:200,acord:0,edi:0}],comentario:'EVACUACION VACIOS (ONE)–MSC NOA ARIELA V-FA606A || APM LZC // REPO # 202611w5003'},
+  {id:6,linea:'HMM',barco:'HMM PREMIUM',pod:'NINGBO',lineUnit:'HMM',estado:'Pendiente',contenedores:[{tipo:"20'DC",sol:100,acord:92,edi:92},{tipo:"20'OT",sol:5,acord:5,edi:5},{tipo:"40'HC",sol:600,acord:600,edi:600}],comentario:'HMM Empty Load Out Request (HMM PREMIUM / HHPE0104W)'},
+  {id:7,linea:'HMM',barco:'HMM PREMIUM',pod:'SHANGAI',lineUnit:'HMM',estado:'Pendiente',contenedores:[{tipo:"20'HC",sol:1,acord:0,edi:0},{tipo:"20'OT",sol:2,acord:1,edi:1},{tipo:"40'DC",sol:2,acord:0,edi:0},{tipo:"45'HC",sol:6,acord:6,edi:6}],comentario:'HMM Empty Load Out Request (HMM PREMIUM / HHPE0104W)'},
+  {id:8,linea:'HMM',barco:'HMM PREMIUM',pod:'BUSAN',lineUnit:'HMM',estado:'Completado',contenedores:[{tipo:"45'HC",sol:7,acord:7,edi:7}],comentario:''},
+  {id:9,linea:'ONE',barco:'GEORGE WASHINGTON',pod:'',lineUnit:'ONE',estado:'Pendiente',contenedores:[{tipo:"20'DC",sol:100,acord:100,edi:100},{tipo:"20'OT",sol:39,acord:30,edi:30},{tipo:"40'HC",sol:632,acord:422,edi:422},{tipo:"45'HC",sol:43,acord:43,edi:43}],comentario:''},
+  {id:10,linea:'MSC',barco:'MSC VALENTINA',pod:'',lineUnit:'MSC',estado:'Pendiente',contenedores:[{tipo:"40'HC",sol:400,acord:242,edi:242}],comentario:'MSC VALENTINA FA609A - ANDES SB // @LZC - 07.04'},
+  {id:11,linea:'MSC',barco:'MSC VALENTINA',pod:'',lineUnit:'ONE',estado:'Completado',contenedores:[{tipo:"40'HC",sol:75,acord:75,edi:75}],comentario:''},
+  {id:12,linea:'ONE',barco:'MAR ALIAGA EXPRESS',pod:'CRCAL01',lineUnit:'ONE',estado:'Completado',contenedores:[{tipo:"45'HC",sol:3,acord:3,edi:3}],comentario:'EVACUACION VACIOS (ONE)–MAR ALIAGA EXPRESS V-0367E || APM LZC // REPO # 202613W5001'},
+  {id:13,linea:'MAE',barco:'MAE FINESTERRE',pod:'USHOU',lineUnit:'HLC',estado:'Completado',contenedores:[{tipo:"40'HC",sol:164,acord:164,edi:164}],comentario:'US3 LZC PROGRAMACION DE VACIOS BUQUE MAERSK FINISTERRE V 609E'},
+  {id:14,linea:'MAE',barco:'EFFIE',pod:'',lineUnit:'HLC',estado:'Pendiente',contenedores:[{tipo:"40'HC",sol:245,acord:0,edi:0}],comentario:'US3 LZC PROGRAMACION BUQUE GSL EFFIE V 610E / DP 677438'},
+  {id:15,linea:'ONE',barco:'NYK SILVIA',pod:'',lineUnit:'ONE',estado:'Pendiente',contenedores:[{tipo:"45'HC",sol:5,acord:0,edi:0}],comentario:'EVACUACION VACIOS (ONE)–NYK SILVIA V-0436E || APM LZC // REPO # 202614W5001'},
+];
+
+let records=[], nextId=1, editId=null, sortCol=null, sortDir=1;
+
+function load(){
+  try{
+    const saved=localStorage.getItem('vacios_tracker_v2');
+    if(saved){const d=JSON.parse(saved);records=d.records||[];nextId=d.nextId||1;}
+    else{records=JSON.parse(JSON.stringify(DEFAULTS));nextId=records.length+1;}
+  }catch(e){records=JSON.parse(JSON.stringify(DEFAULTS));nextId=records.length+1;}
+}
+
+function save(){
+  try{localStorage.setItem('vacios_tracker_v2',JSON.stringify({records,nextId}));}catch(e){}
+}
+
+function tSol(r){return r.contenedores.reduce((s,c)=>s+Number(c.sol||0),0)}
+function tAcord(r){return r.contenedores.reduce((s,c)=>s+Number(c.acord||0),0)}
+function tEdi(r){return r.contenedores.reduce((s,c)=>s+Number(c.edi||0),0)}
+
+function renderStats(data){
+  const totS=data.reduce((s,r)=>s+tSol(r),0);
+  const totE=data.reduce((s,r)=>s+tEdi(r),0);
+  const comp=data.filter(r=>r.estado==='Completado').length;
+  const pend=data.filter(r=>r.estado==='Pendiente').length;
+  const diff=totE-totS;
+  document.getElementById('stats-row').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Registros</div><div class="stat-val">${data.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Solicitado total</div><div class="stat-val c-blue">${totS.toLocaleString()}</div></div>
+    <div class="stat-card"><div class="stat-label">Enviado (EDI)</div><div class="stat-val c-green">${totE.toLocaleString()}</div></div>
+    <div class="stat-card"><div class="stat-label">Completados</div><div class="stat-val c-green">${comp}</div></div>
+    <div class="stat-card"><div class="stat-label">Pendientes</div><div class="stat-val c-amber">${pend}</div></div>
+  `;
+}
+
+function getFiltered(){
+  const q=(document.getElementById('search').value||'').toLowerCase();
+  const est=document.getElementById('filterEstado').value;
+  const lin=document.getElementById('filterLinea').value;
+  let data=records.filter(r=>{
+    if(est&&r.estado!==est)return false;
+    if(lin&&r.linea!==lin)return false;
+    if(q&&!`${r.linea} ${r.barco} ${r.pod} ${r.lineUnit} ${r.comentario}`.toLowerCase().includes(q))return false;
+    return true;
+  });
+  if(sortCol){
+    data=[...data].sort((a,b)=>{
+      let av,bv;
+      if(sortCol==='diff'){av=tEdi(a)-tSol(a);bv=tEdi(b)-tSol(b);}
+      else{av=a[sortCol]||'';bv=b[sortCol]||'';}
+      if(typeof av==='number')return(av-bv)*sortDir;
+      return String(av).localeCompare(String(bv))*sortDir;
+    });
+  }
+  return data;
+}
+
+function pillsSol(r){
+  return r.contenedores.filter(c=>c.sol>0).map(c=>`<span class="pill pill-sol"><span class="pill-tipo">${c.tipo}</span><span class="pill-num">${c.sol}</span></span>`).join('');
+}
+function pillsEnv(r){
+  const hasAcord=r.contenedores.some(c=>c.acord>0||c.edi>0);
+  if(!hasAcord)return '<span style="color:var(--text3);font-size:11px">—</span>';
+  return r.contenedores.filter(c=>c.acord>0||c.edi>0).map(c=>`<span class="pill pill-env"><span class="pill-tipo">${c.tipo}</span><span class="pill-num">${c.acord}${c.edi!==c.acord?'/'+c.edi:''}</span></span>`).join('');
+}
+
+function badgeHtml(e){
+  const cls=e==='Completado'?'b-comp':e==='Cancelado'?'b-canc':'b-pend';
+  return `<span class="badge ${cls}">${e}</span>`;
+}
+
+function renderTable(){
+  const data=getFiltered();
+  renderStats(data);
+  document.getElementById('count-label').textContent=`${data.length} de ${records.length}`;
+  const tbody=document.getElementById('tbody');
+  if(!data.length){tbody.innerHTML=`<tr><td colspan="10" class="empty-state">Sin resultados. Crea una nueva solicitud con el botón +</td></tr>`;return;}
+
+  const grp=document.getElementById('groupBy').value;
+  let rows='';
+  if(grp==='none'){
+    rows=data.map(buildRow).join('');
+  }else{
+    const key=grp==='barco'?'barco':'linea';
+    const groups={};
+    data.forEach(r=>{const k=r[key]||'(sin nombre)';if(!groups[k])groups[k]=[];groups[k].push(r);});
+    Object.entries(groups).forEach(([gname,recs])=>{
+      rows+=`<tr class="group-header"><td colspan="10">${gname} <span style="font-weight:400;color:var(--text3)">${recs.length} fila${recs.length>1?'s':''} · Sol: ${recs.reduce((s,r)=>s+tSol(r),0).toLocaleString()} · Env: ${recs.reduce((s,r)=>s+tEdi(r),0).toLocaleString()}</span></td></tr>`;
+      rows+=recs.map(buildRow).join('');
+    });
+  }
+  tbody.innerHTML=rows;
+}
+
+function buildRow(r){
+  const s=tSol(r),e=tEdi(r),d=e-s;
+  const diffHtml=d===0?`<span class="diff-ok">—</span>`:d<0?`<span class="diff-neg">${d}</span>`:`<span class="diff-pos">+${d}</span>`;
+  return `<tr>
+    <td class="col-linea">${r.linea||'—'}</td>
+    <td class="col-barco">${r.barco||'—'}</td>
+    <td class="col-pod">${r.pod||'—'}</td>
+    <td class="col-unit">${r.lineUnit||'—'}</td>
+    <td class="col-cont">${pillsSol(r)||'—'}</td>
+    <td class="col-cont">${pillsEnv(r)}</td>
+    <td class="col-diff">${diffHtml}</td>
+    <td class="col-estado">${badgeHtml(r.estado)}</td>
+    <td class="col-comment" title="${r.comentario||''}">${r.comentario||'—'}</td>
+    <td class="col-actions">
+      <button class="btn btn-xs" onclick="openModal(${r.id})" style="margin-right:4px">Editar</button>
+      <button class="btn btn-xs btn-danger" onclick="del(${r.id})">×</button>
+    </td>
+  </tr>`;
+}
+
+function sortBy(col,th){
+  if(sortCol===col)sortDir*=-1;else{sortCol=col;sortDir=1;}
+  document.querySelectorAll('th').forEach(t=>t.classList.remove('sort-asc','sort-desc'));
+  th.classList.add(sortDir===1?'sort-asc':'sort-desc');
+  renderTable();
+}
+
+function populateLineFilter(){
+  const lines=[...new Set(records.map(r=>r.linea).filter(Boolean))].sort();
+  const sel=document.getElementById('filterLinea');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Todas las líneas</option>';
+  lines.forEach(l=>{const o=document.createElement('option');o.value=l;o.textContent=l;if(l===cur)o.selected=true;sel.appendChild(o);});
+}
+
+function makeSelect(val=''){
+  return `<select>${TIPOS.map(t=>`<option${t===val?' selected':''}>${t}</option>`).join('')}</select>`;
+}
+
+function addRow(section,tipo='',v1=0,v2=0){
+  const container=document.getElementById(`rows-${section}`);
+  const div=document.createElement('div');
+  div.className=`cont-row${section==='env'?' cont-row-env':''}`;
+  if(section==='sol'){
+    div.innerHTML=`${makeSelect(tipo)}<input type="number" min="0" value="${v1}" placeholder="0"><span></span><button class="btn btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>`;
+  }else{
+    div.innerHTML=`${makeSelect(tipo)}<input type="number" min="0" value="${v1}" placeholder="0"><input type="number" min="0" value="${v2}" placeholder="0"><span></span><button class="btn btn-xs btn-danger" onclick="this.parentElement.remove()">×</button>`;
+  }
+  container.appendChild(div);
+}
+
+function getRows(section){
+  return Array.from(document.querySelectorAll(`#rows-${section} .cont-row`)).map(row=>{
+    const inputs=row.querySelectorAll('input[type=number]');
+    const tipo=row.querySelector('select').value;
+    if(section==='sol')return{tipo,sol:Number(inputs[0].value||0),acord:0,edi:0};
+    return{tipo,sol:0,acord:Number(inputs[0].value||0),edi:Number(inputs[1].value||0)};
+  }).filter(c=>c.sol>0||c.acord>0||c.edi>0);
+}
+
+function openModal(id){
+  editId=id;
+  document.getElementById('modal-title').textContent=id?'Editar solicitud':'Nueva solicitud';
+  document.getElementById('rows-sol').innerHTML='';
+  document.getElementById('rows-env').innerHTML='';
+  if(id){
+    const r=records.find(x=>x.id===id);
+    document.getElementById('f-linea').value=r.linea;
+    document.getElementById('f-barco').value=r.barco;
+    document.getElementById('f-pod').value=r.pod;
+    document.getElementById('f-lineunit').value=r.lineUnit;
+    document.getElementById('f-estado').value=r.estado;
+    document.getElementById('f-comment').value=r.comentario;
+    r.contenedores.forEach(c=>{addRow('sol',c.tipo,c.sol);addRow('env',c.tipo,c.acord,c.edi);});
+  }else{
+    ['f-linea','f-barco','f-pod','f-lineunit','f-comment'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('f-estado').value='Pendiente';
+    addRow('sol');addRow('env');
+  }
+  document.getElementById('modal-overlay').classList.add('active');
+}
+
+function closeModal(){document.getElementById('modal-overlay').classList.remove('active');}
+function overlayClick(e){if(e.target===document.getElementById('modal-overlay'))closeModal();}
+
+function saveRecord(){
+  const solRows=getRows('sol');
+  const envRows=getRows('env');
+  if(!solRows.length){alert('Agrega al menos un tipo de contenedor solicitado.');return;}
+  const envMap={};
+  envRows.forEach(c=>{envMap[c.tipo]={acord:c.acord,edi:c.edi};});
+  const merged=solRows.map(c=>({tipo:c.tipo,sol:c.sol,acord:envMap[c.tipo]?.acord||0,edi:envMap[c.tipo]?.edi||0}));
+  const rec={
+    id:editId||nextId++,
+    linea:document.getElementById('f-linea').value.trim().toUpperCase(),
+    barco:document.getElementById('f-barco').value.trim().toUpperCase(),
+    pod:document.getElementById('f-pod').value.trim().toUpperCase(),
+    lineUnit:document.getElementById('f-lineunit').value.trim().toUpperCase(),
+    estado:document.getElementById('f-estado').value,
+    contenedores:merged,
+    comentario:document.getElementById('f-comment').value.trim(),
+  };
+  if(editId){const i=records.findIndex(r=>r.id===editId);records[i]=rec;}
+  else records.push(rec);
+  save();populateLineFilter();closeModal();renderTable();
+}
+
+function del(id){
+  if(!confirm('¿Eliminar este registro?'))return;
+  records=records.filter(r=>r.id!==id);
+  save();populateLineFilter();renderTable();
+}
+
+function exportCSV(){
+  const h=['Línea','Barco','POD','Line Unit','Estado','Tipos solicitados','Total solicitado','Tipos acordados','Total acordado','Total EDI','Diferencia','Comentario'];
+  const rows=records.map(r=>{
+    const solStr=r.contenedores.map(c=>`${c.tipo}:${c.sol}`).join(' | ');
+    const acordStr=r.contenedores.map(c=>`${c.tipo}:${c.acord}`).join(' | ');
+    const s=tSol(r),ac=tAcord(r),e=tEdi(r);
+    return[r.linea,r.barco,r.pod,r.lineUnit,r.estado,solStr,s,acordStr,ac,e,e-s,r.comentario].map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',');
+  });
+  const csv='\uFEFF'+[h.join(','),...rows].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`vacios_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+load();populateLineFilter();renderTable();
+</script>
+</body>
+</html>
